@@ -65,15 +65,6 @@ tailoring:
       ene_x: 0.0      # axis - an NRPS matrix built with this config is unchanged.
       red_x: 0.0
       x_x: 0.0
-    # Declared variants: parent -> the other oxidation states of the same extender unit.
-    # Listed rather than generated, because deriving them would need structure editing
-    # (reduce the ketone, dehydrate, hydrogenate) that PIKAChU has no helper for.
-    #
-    # Only the keto form of each extender unit belongs in the SMILES file used to BUILD
-    # the base matrix. The three forms below are added at load time as variants of it,
-    # which is what makes them inherit the parent's base score -- so the difference
-    # between two oxidation states of one extender comes entirely from the scoring table
-    # above, and nothing of the fingerprint's inverted ranking survives.
     # Reduction state of each substrate that is NOT a declared variant. Declared here
     # rather than classified from the structure because get_reduction_state matches
     # SMILES patterns tied to one way of writing the fragment (cap length, free acid vs
@@ -95,59 +86,67 @@ tailoring:
     # of one extender comes entirely from the scoring table above, and none of the
     # fingerprint's inverted ranking survives.
     #
-    # C1 is written as an S-methyl thioester: on the assembly line the chain is a
-    # thioester to the ACP's phosphopantetheine arm, never a free acid. The chain-side
-    # cap is an ethyl, the shortest that keeps every extender fragment distinct from
-    # every starter acyl group (a methyl cap makes the reduced methylmalonyl unit
-    # identical to the 2-methylbutyryl starter).
+    # C1 is written as a free acid, the convention every other substrate in this repo
+    # follows: Norine's 544 monomers and smiles.tsv's 278 all write the monomer as a free
+    # building block rather than as the thioester it actually is on the assembly line
+    # (valine is written as valine, not valyl-S-PCP). Keeping PKS on the same convention
+    # is what makes a combined NRPS+PKS matrix possible -- a terminus that differs
+    # between the two halves would manufacture distance across the category boundary.
+    # An S-methyl thioester was tried first, on the theory that the acid's C=O and the
+    # ketone's C=O look alike to the fingerprint; it did not help (the reduction-axis
+    # inversion was unchanged), so the theory does not justify the inconsistency.
+    #
+    # The chain-side cap is an ethyl, the shortest that keeps every extender fragment
+    # distinct from every starter acyl group (a methyl cap makes the reduced
+    # methylmalonyl unit identical to the 2-methylbutyryl starter).
     variants:
       - parent: "malonyl-CoA"
         name: "hydroxy-malonyl-CoA"
-        smiles: "CCC(O)CC(=O)SC"
+        smiles: "CCC(O)CC(=O)O"
         state: oh
       - parent: "malonyl-CoA"
         name: "double-bonded malonyl-CoA"
-        smiles: "CC/C=C/C(=O)SC"
+        smiles: "CC/C=C/C(=O)O"
         state: ene
       - parent: "malonyl-CoA"
         name: "reduced malonyl-CoA"
-        smiles: "CCCCC(=O)SC"
+        smiles: "CCCCC(=O)O"
         state: red
       - parent: "Me-malonyl-CoA"
         name: "Me-hydroxy-malonyl-CoA"
-        smiles: "CCC(O)C(C)C(=O)SC"
+        smiles: "CCC(O)C(C)C(=O)O"
         state: oh
       - parent: "Me-malonyl-CoA"
         name: "Me-double-bonded malonyl-CoA"
-        smiles: "CC/C=C(C)/C(=O)SC"
+        smiles: "CC/C=C(C)/C(=O)O"
         state: ene
       - parent: "Me-malonyl-CoA"
         name: "reduced methylmalonyl-CoA"
-        smiles: "CCCC(C)C(=O)SC"
+        smiles: "CCCC(C)C(=O)O"
         state: red
       - parent: "ethylmalonyl-CoA"
         name: "hydroxy-ethylmalonyl-CoA"
-        smiles: "CCC(O)C(CC)C(=O)SC"
+        smiles: "CCC(O)C(CC)C(=O)O"
         state: oh
       - parent: "ethylmalonyl-CoA"
         name: "double-bonded ethylmalonyl-CoA"
-        smiles: "CC/C=C(CC)/C(=O)SC"
+        smiles: "CC/C=C(CC)/C(=O)O"
         state: ene
       - parent: "ethylmalonyl-CoA"
         name: "reduced ethylmalonyl-CoA"
-        smiles: "CCCC(CC)C(=O)SC"
+        smiles: "CCCC(CC)C(=O)O"
         state: red
       - parent: "methoxymalonyl-CoA"
         name: "hydroxy-methoxymalonyl-CoA"
-        smiles: "CCC(O)C(OC)C(=O)SC"
+        smiles: "CCC(O)C(OC)C(=O)O"
         state: oh
       - parent: "methoxymalonyl-CoA"
         name: "double-bonded methoxymalonyl-CoA"
-        smiles: "CC/C=C(OC)/C(=O)SC"
+        smiles: "CC/C=C(OC)/C(=O)O"
         state: ene
       - parent: "methoxymalonyl-CoA"
         name: "reduced methoxymalonyl-CoA"
-        smiles: "CCCC(OC)C(=O)SC"
+        smiles: "CCCC(OC)C(=O)O"
         state: red
     exclude:
       # Starter units. They are loaded whole onto the ACP by a loading module (AT-ACP,
