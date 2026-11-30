@@ -20,8 +20,9 @@ them fails, suspect the pattern before suspecting the molecule, and use
 scripts/check_reduction_state.py to see what the classifier actually does
 across a whole SMILES table.
 
-TestLoadTailoringScores and TestConfig carry no such caveat -- they are
-pure dictionary/YAML behaviour with nothing guessed.
+TestLoadTailoringScores, TestConfig and TestReductionVariantsFile carry
+no such caveat -- they are pure dictionary, YAML and TSV behaviour with
+nothing guessed.
 """
 
 from __future__ import annotations
@@ -33,7 +34,8 @@ import yaml
 from pikachu.general import read_smiles
 
 from natu.matrix import load_tailoring_scores
-from natu.variants import Modification, ReductionState, compute_variants, get_reduction_state
+from natu.variants import (Modification, ReductionState, compute_variants,
+                           get_reduction_state, get_reduction_variants)
 
 # Taken verbatim from the PKS alphabet built for the NATU x Norine work.
 MALONYL_KETO = "CC(=O)CC(=O)O"
@@ -212,3 +214,97 @@ class TestDeclaredVariants:
         """VERIFICATION STATUS: chemistry, so not confirmed by a run."""
         collection = compute_variants("acetyl-CoA", "CC(=O)O", config["tailoring"])
         assert all(Modification.reduction not in v.modifications for v in collection.variants)
+
+
+class TestReductionVariantsFile:
+    """The twelve declarations moved out of the YAML into a TSV.
+
+    VERIFICATION STATUS: every assertion here was checked by calling
+    get_reduction_variants and its two helpers directly, against the real packaged TSV
+    and against deliberately malformed files. They touch only parsing and path lookup,
+    so they need no PIKAChU and no built matrix. The checking was done by importing
+    those three functions on their own, because this module imports PIKAChU at the top
+    and PIKAChU was not installed where they were written -- so the assertions are
+    confirmed, but this file has not been run end to end by pytest.
+    """
+
+    DATA_DIR = Path(__file__).resolve().parents[1] / "src" / "natu" / "data" / "structures"
+    CONFIG_DIR = Path(__file__).resolve().parents[1] / "src" / "natu" / "data" / "alignment_configurations"
+
+    def test_packaged_file_is_found_by_bare_filename(self):
+        """A bare name resolves against natu/data/structures, the way smiles.tsv does."""
+        declarations = get_reduction_variants(
+            {"variants_file": "pks_reduction_variants.tsv"})
+        assert len(declarations) == 12
+        assert set(declarations[0]) == {"parent", "name", "smiles", "state"}
+
+    def test_config_points_at_the_file_and_declares_nothing_inline(self):
+        config = yaml.safe_load((self.CONFIG_DIR / "pks_featmorgan.yaml").read_text())
+        reduction = config["tailoring"]["reduction"]
+        assert reduction["variants_file"] == "pks_reduction_variants.tsv"
+        assert "variants" not in reduction
+
+    def test_every_parent_has_all_three_other_states(self):
+        """A missing row would silently drop one oxidation state from the alphabet,
+        with no error anywhere -- the matrix would just be one column short."""
+        declarations = get_reduction_variants(
+            {"variants_file": "pks_reduction_variants.tsv"})
+        by_parent: dict[str, set[str]] = {}
+        for declaration in declarations:
+            by_parent.setdefault(declaration["parent"], set()).add(declaration["state"])
+        assert by_parent == {parent: {"oh", "ene", "red"} for parent in by_parent}
+        assert len(by_parent) == 4
+
+    def test_declared_names_are_unique(self):
+        declarations = get_reduction_variants(
+            {"variants_file": "pks_reduction_variants.tsv"})
+        names = [declaration["name"] for declaration in declarations]
+        assert len(set(names)) == len(names)
+
+    def test_states_are_spelled_the_way_the_enum_expects(self):
+        """resolve_reduction_state does ReductionState[declared.upper()], so a typo
+        here is a KeyError at load time rather than a wrong score."""
+        declarations = get_reduction_variants(
+            {"variants_file": "pks_reduction_variants.tsv"})
+        for declaration in declarations:
+            assert ReductionState[declaration["state"].upper()]
+
+    def test_inline_declarations_still_work(self):
+        """Kept so an existing configuration is not broken by this change."""
+        inline = [{"parent": "p", "name": "n", "smiles": "CC(=O)O", "state": "keto"}]
+        assert get_reduction_variants({"variants": inline}) == tuple(inline)
+
+    def test_no_declarations_at_all_is_not_an_error(self):
+        """Every shipped NRPS config has no reduction block; that must stay a no-op."""
+        assert get_reduction_variants({}) == ()
+
+    def test_setting_both_sources_is_refused(self):
+        """A half-finished migration that quietly used one of the two would be very
+        hard to notice, so it fails instead."""
+        inline = [{"parent": "p", "name": "n", "smiles": "CC(=O)O", "state": "keto"}]
+        with pytest.raises(ValueError, match="both"):
+            get_reduction_variants({"variants": inline,
+                                    "variants_file": "pks_reduction_variants.tsv"})
+
+    def test_a_missing_file_names_the_file(self, tmp_path):
+        with pytest.raises(FileNotFoundError, match="does-not-exist.tsv"):
+            get_reduction_variants({"variants_file": "does-not-exist.tsv"})
+
+    @pytest.mark.parametrize("contents,match", [
+        ("parent\tname\tsmiles\n", "header"),
+        ("parent\tname\tsmiles\tstate\nx\ty\n", "tab-separated"),
+        ("parent\tname\tsmiles\tstate\n", "no variant rows"),
+    ])
+    def test_a_malformed_file_is_refused(self, tmp_path, contents, match):
+        path = tmp_path / f"bad-{abs(hash(contents))}.tsv"
+        path.write_text(contents)
+        with pytest.raises(ValueError, match=match):
+            get_reduction_variants({"variants_file": str(path)})
+
+    def test_comments_and_blank_lines_are_skipped(self, tmp_path):
+        path = tmp_path / "commented.tsv"
+        path.write_text("# a comment\n\n"
+                        "parent\tname\tsmiles\tstate\n"
+                        "# another\n"
+                        "malonyl-CoA\tx\tCCCCC(=O)O\tred\n")
+        assert len(get_reduction_variants({"variants_file": str(path)})) == 1

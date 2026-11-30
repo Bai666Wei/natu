@@ -1,0 +1,30 @@
+# Reduction-state variants of the polyketide extension units.
+#
+# Each row is one oxidation state of the extender unit named in 'parent'. These are
+# NOT derived from the parent structure the way a D-enantiomer or an N-methylated
+# form is -- reducing a ketone, dehydrating an alcohol and hydrogenating an alkene
+# would all need structure editing PIKAChU has no helper for -- so they are written
+# out. Only the parents belong in the SMILES file the base matrix is BUILT from;
+# these are added at load time as variants of their parent, which is what makes
+# them inherit the parent's base score.
+#
+# C1 is a free acid and the chain-side cap is an ethyl; see the 'reduction' block
+# of pks_featmorgan.yaml for why.
+#
+# 'state' is keto | oh | ene | red, the order KR, DH and ER act in. It is declared
+# rather than classified because get_reduction_state matches SMILES patterns tied
+# to one way of writing the fragment, and that convention gets revised; the
+# classifier still runs as a cross-check and logs any disagreement.
+parent	name	smiles	state
+malonyl-CoA	hydroxy-malonyl-CoA	CCC(O)CC(=O)O	oh
+malonyl-CoA	double-bonded malonyl-CoA	CC/C=C/C(=O)O	ene
+malonyl-CoA	reduced malonyl-CoA	CCCCC(=O)O	red
+Me-malonyl-CoA	Me-hydroxy-malonyl-CoA	CCC(O)C(C)C(=O)O	oh
+Me-malonyl-CoA	Me-double-bonded malonyl-CoA	CC/C=C(C)/C(=O)O	ene
+Me-malonyl-CoA	reduced methylmalonyl-CoA	CCCC(C)C(=O)O	red
+ethylmalonyl-CoA	hydroxy-ethylmalonyl-CoA	CCC(O)C(CC)C(=O)O	oh
+ethylmalonyl-CoA	double-bonded ethylmalonyl-CoA	CC/C=C(CC)/C(=O)O	ene
+ethylmalonyl-CoA	reduced ethylmalonyl-CoA	CCCC(CC)C(=O)O	red
+methoxymalonyl-CoA	hydroxy-methoxymalonyl-CoA	CCC(O)C(OC)C(=O)O	oh
+methoxymalonyl-CoA	double-bonded methoxymalonyl-CoA	CC/C=C(OC)/C(=O)O	ene
+methoxymalonyl-CoA	reduced methoxymalonyl-CoA	CCCC(OC)C(=O)O	red

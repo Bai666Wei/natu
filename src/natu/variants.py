@@ -2,6 +2,8 @@
 
 from dataclasses import dataclass
 from enum import Enum
+from functools import lru_cache
+from importlib.resources import files
 from pathlib import Path
 
 from typing import Any, Optional
@@ -250,6 +252,100 @@ def get_reduction_state(structure: Structure) -> ReductionState:
                 return state
 
     return ReductionState.X
+
+
+REDUCTION_VARIANT_COLUMNS = ("parent", "name", "smiles", "state")
+
+
+@lru_cache(maxsize=None)
+def _read_reduction_variants(path: str) -> tuple[dict[str, str], ...]:
+    """Parse a reduction-variants TSV into the same shape the inline configuration uses
+
+    Cached on the path: compute_variants is called once per substrate, and every call
+    would otherwise re-read and re-parse the whole file.
+
+    :param path: path as written in the configuration
+    :return: tuple of declaration dicts, keys as in REDUCTION_VARIANT_COLUMNS
+    """
+    text = _open_reduction_variants(path)
+
+    declarations = []
+    header_seen = False
+    for number, line in enumerate(text.splitlines(), start=1):
+        line = line.strip()
+        if not line or line.startswith("#"):
+            continue
+        fields = line.split("\t")
+        if not header_seen:
+            header_seen = True
+            if tuple(f.strip() for f in fields) != REDUCTION_VARIANT_COLUMNS:
+                raise ValueError(
+                    f"{path}: header must be {chr(9).join(REDUCTION_VARIANT_COLUMNS)}, "
+                    f"got {chr(9).join(fields)}")
+            continue
+        if len(fields) != len(REDUCTION_VARIANT_COLUMNS):
+            raise ValueError(f"{path}, line {number}: expected "
+                             f"{len(REDUCTION_VARIANT_COLUMNS)} tab-separated fields, "
+                             f"got {len(fields)}")
+        declarations.append(dict(zip(REDUCTION_VARIANT_COLUMNS, fields)))
+
+    if not declarations:
+        raise ValueError(f"{path}: no variant rows found")
+
+    return tuple(declarations)
+
+
+def _open_reduction_variants(path: str) -> str:
+    """Read a reduction-variants file, looking in the package data as a fallback
+
+    A bare filename refers to a file shipped in natu/data/structures, the way
+    smiles.tsv and the *_variants.tsv files are. A path that exists relative to the
+    working directory, or an absolute one, is used as given -- so a file being worked
+    on outside the repository does not have to be installed first.
+
+    :param path: path as written in the configuration
+    :return: file contents
+    """
+    candidate = Path(path)
+    if candidate.is_file():
+        return candidate.read_text(encoding="utf-8")
+
+    try:
+        resource = files("natu.data.structures").joinpath(path)
+        if resource.is_file():
+            return resource.read_text(encoding="utf-8")
+    except (ModuleNotFoundError, FileNotFoundError, NotADirectoryError):
+        # The package data is not importable -- running these functions outside an
+        # installed natu, for instance. Not a reason to hide which file was missing.
+        pass
+
+    raise FileNotFoundError(
+        f"reduction variants file {path!r} not found, either as a path or in "
+        f"natu/data/structures")
+
+
+def get_reduction_variants(reduction_config: dict[str, Any]) -> tuple[dict[str, str], ...]:
+    """Return the declared reduction variants, from a file or from the configuration
+
+    Two ways of declaring the same thing, because a dozen SMILES strings nested in YAML
+    are awkward to diff and awkward to edit. 'variants_file' is the one to use;
+    'variants' is kept so an existing configuration keeps working.
+
+    Setting both raises rather than picking one: a half-finished migration that silently
+    used the file and ignored the inline block would be very hard to notice.
+
+    :param reduction_config: 'reduction' section of the tailoring configuration
+    :return: tuple of declaration dicts
+    """
+    inline = reduction_config.get("variants")
+    path = reduction_config.get("variants_file")
+
+    if inline and path:
+        raise ValueError("reduction configuration sets both 'variants' and "
+                         "'variants_file'; use one or the other")
+    if path:
+        return _read_reduction_variants(path)
+    return tuple(inline or ())
 
 
 def resolve_reduction_state(name: str, structure: Structure,
@@ -539,7 +635,7 @@ def compute_variants(name: str, smiles: str, tailoring_config: dict[str, Any]) -
     # forms sat in the base matrix in their own right they would each carry their own
     # fingerprint score -- and the fingerprint ranks this axis inversely, which is the
     # problem this axis exists to fix.
-    for declaration in reduction_config.get("variants", []):
+    for declaration in get_reduction_variants(reduction_config):
         if declaration["parent"] != name:
             continue
         variant_structure = read_smiles(declaration["smiles"])

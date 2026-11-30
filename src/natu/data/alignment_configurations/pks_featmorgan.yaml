@@ -99,55 +99,14 @@ tailoring:
     # The chain-side cap is an ethyl, the shortest that keeps every extender fragment
     # distinct from every starter acyl group (a methyl cap makes the reduced
     # methylmalonyl unit identical to the 2-methylbutyryl starter).
-    variants:
-      - parent: "malonyl-CoA"
-        name: "hydroxy-malonyl-CoA"
-        smiles: "CCC(O)CC(=O)O"
-        state: oh
-      - parent: "malonyl-CoA"
-        name: "double-bonded malonyl-CoA"
-        smiles: "CC/C=C/C(=O)O"
-        state: ene
-      - parent: "malonyl-CoA"
-        name: "reduced malonyl-CoA"
-        smiles: "CCCCC(=O)O"
-        state: red
-      - parent: "Me-malonyl-CoA"
-        name: "Me-hydroxy-malonyl-CoA"
-        smiles: "CCC(O)C(C)C(=O)O"
-        state: oh
-      - parent: "Me-malonyl-CoA"
-        name: "Me-double-bonded malonyl-CoA"
-        smiles: "CC/C=C(C)/C(=O)O"
-        state: ene
-      - parent: "Me-malonyl-CoA"
-        name: "reduced methylmalonyl-CoA"
-        smiles: "CCCC(C)C(=O)O"
-        state: red
-      - parent: "ethylmalonyl-CoA"
-        name: "hydroxy-ethylmalonyl-CoA"
-        smiles: "CCC(O)C(CC)C(=O)O"
-        state: oh
-      - parent: "ethylmalonyl-CoA"
-        name: "double-bonded ethylmalonyl-CoA"
-        smiles: "CC/C=C(CC)/C(=O)O"
-        state: ene
-      - parent: "ethylmalonyl-CoA"
-        name: "reduced ethylmalonyl-CoA"
-        smiles: "CCCC(CC)C(=O)O"
-        state: red
-      - parent: "methoxymalonyl-CoA"
-        name: "hydroxy-methoxymalonyl-CoA"
-        smiles: "CCC(O)C(OC)C(=O)O"
-        state: oh
-      - parent: "methoxymalonyl-CoA"
-        name: "double-bonded methoxymalonyl-CoA"
-        smiles: "CC/C=C(OC)/C(=O)O"
-        state: ene
-      - parent: "methoxymalonyl-CoA"
-        name: "reduced methoxymalonyl-CoA"
-        smiles: "CCCC(OC)C(=O)O"
-        state: red
+    # The twelve declarations live in a TSV rather than nested here: a dozen SMILES
+    # strings inside YAML are awkward to diff and easy to corrupt (an interrupted edit
+    # once inserted a second copy of this block instead of replacing it, producing a
+    # duplicate YAML key that parsed without complaint). A bare filename is looked up in
+    # natu/data/structures, next to smiles.tsv; a path that exists relative to the
+    # working directory is used as given, so a file being worked on outside the
+    # repository does not have to be installed first.
+    variants_file: pks_reduction_variants.tsv
     exclude:
       # Starter units. They are loaded whole onto the ACP by a loading module (AT-ACP,
       # no KS) rather than built by a condensation, so they have no beta-carbon whose
