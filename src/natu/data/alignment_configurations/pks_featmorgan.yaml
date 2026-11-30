@@ -74,42 +74,85 @@ tailoring:
     # which is what makes them inherit the parent's base score -- so the difference
     # between two oxidation states of one extender comes entirely from the scoring table
     # above, and nothing of the fingerprint's inverted ranking survives.
+    # Reduction state of each substrate that is NOT a declared variant. Declared here
+    # rather than classified from the structure because get_reduction_state matches
+    # SMILES patterns tied to one way of writing the fragment (cap length, free acid vs
+    # thioester) and that convention gets revised; a written-down state does not break
+    # when it does. The classifier still runs as a cross-check and logs any disagreement.
+    states:
+      malonyl-CoA: keto
+      Me-malonyl-CoA: keto
+      ethylmalonyl-CoA: keto
+      methoxymalonyl-CoA: keto
+      Me-Me-reduced malonyl-CoA: red
+    # Declared variants: parent -> the other oxidation states of the same extender unit.
+    # Listed rather than generated, because deriving them would need structure editing
+    # (reduce the ketone, dehydrate, hydrogenate) that PIKAChU has no helper for.
+    #
+    # Only the parents belong in the SMILES file the base matrix is BUILT from. These
+    # are added at load time as variants of their parent, which is what makes them
+    # inherit the parent's base score -- so the difference between two oxidation states
+    # of one extender comes entirely from the scoring table above, and none of the
+    # fingerprint's inverted ranking survives.
+    #
+    # C1 is written as an S-methyl thioester: on the assembly line the chain is a
+    # thioester to the ACP's phosphopantetheine arm, never a free acid. The chain-side
+    # cap is an ethyl, the shortest that keeps every extender fragment distinct from
+    # every starter acyl group (a methyl cap makes the reduced methylmalonyl unit
+    # identical to the 2-methylbutyryl starter).
     variants:
       - parent: "malonyl-CoA"
         name: "hydroxy-malonyl-CoA"
-        smiles: "CC(O)CC(=O)O"
+        smiles: "CCC(O)CC(=O)SC"
+        state: oh
       - parent: "malonyl-CoA"
         name: "double-bonded malonyl-CoA"
-        smiles: "C/C=C/C(=O)O"
+        smiles: "CC/C=C/C(=O)SC"
+        state: ene
       - parent: "malonyl-CoA"
         name: "reduced malonyl-CoA"
-        smiles: "CCCC(=O)O"
+        smiles: "CCCCC(=O)SC"
+        state: red
       - parent: "Me-malonyl-CoA"
         name: "Me-hydroxy-malonyl-CoA"
-        smiles: "CC(O)C(C)C(=O)O"
+        smiles: "CCC(O)C(C)C(=O)SC"
+        state: oh
       - parent: "Me-malonyl-CoA"
         name: "Me-double-bonded malonyl-CoA"
-        smiles: "C/C=C(C)/C(=O)O"
+        smiles: "CC/C=C(C)/C(=O)SC"
+        state: ene
       - parent: "Me-malonyl-CoA"
         name: "reduced methylmalonyl-CoA"
-        smiles: "CCC(C)C(=O)O"
+        smiles: "CCCC(C)C(=O)SC"
+        state: red
       - parent: "ethylmalonyl-CoA"
         name: "hydroxy-ethylmalonyl-CoA"
-        smiles: "CC(O)C(CC)C(=O)O"
+        smiles: "CCC(O)C(CC)C(=O)SC"
+        state: oh
       - parent: "ethylmalonyl-CoA"
         name: "double-bonded ethylmalonyl-CoA"
-        smiles: "C/C=C(CC)/C(=O)O"
+        smiles: "CC/C=C(CC)/C(=O)SC"
+        state: ene
       - parent: "ethylmalonyl-CoA"
         name: "reduced ethylmalonyl-CoA"
-        smiles: "CCC(CC)C(=O)O"
+        smiles: "CCCC(CC)C(=O)SC"
+        state: red
       - parent: "methoxymalonyl-CoA"
         name: "hydroxy-methoxymalonyl-CoA"
-        smiles: "CC(O)C(OC)C(=O)O"
+        smiles: "CCC(O)C(OC)C(=O)SC"
+        state: oh
       - parent: "methoxymalonyl-CoA"
         name: "double-bonded methoxymalonyl-CoA"
-        smiles: "C/C=C(OC)/C(=O)O"
+        smiles: "CC/C=C(OC)/C(=O)SC"
+        state: ene
       - parent: "methoxymalonyl-CoA"
         name: "reduced methoxymalonyl-CoA"
-        smiles: "CCC(OC)C(=O)O"
+        smiles: "CCCC(OC)C(=O)SC"
+        state: red
     exclude:
-      [] # Put any substrate names or substrings here that should not be given a reduction state
+      # Starter units. They are loaded whole onto the ACP by a loading module (AT-ACP,
+      # no KS) rather than built by a condensation, so they have no beta-carbon whose
+      # oxidation state means anything. Several of them are saturated acyl groups that
+      # the RED pattern would otherwise match -- 2metbut in particular -- which would
+      # quietly place a starter inside the extension-unit grid.
+      [ "acetyl-CoA", "CHC-CoA", "isobut", "2metbut", "prop" ]

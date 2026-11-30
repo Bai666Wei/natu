@@ -252,6 +252,37 @@ def get_reduction_state(structure: Structure) -> ReductionState:
     return ReductionState.X
 
 
+def resolve_reduction_state(name: str, structure: Structure,
+                            declared: str | None) -> ReductionState:
+    """Reduction state of a substrate: declared if given, classified otherwise
+
+    The declared value wins. get_reduction_state matches SMILES patterns that have to
+    assume a particular way of writing the fragment -- how long the chain-side cap is,
+    whether C1 is a free acid or a thioester -- so it breaks whenever that convention is
+    revised, and revising it is a normal part of this work. A state written down in the
+    configuration does not break.
+
+    The classifier is still run when a state is declared, as a cross-check: if the two
+    disagree, the declaration is used and the disagreement is logged, which is what
+    catches a typo in the configuration while the patterns still match.
+
+    :param name: substrate name, for the log message
+    :param structure: PIKAChU Structure object
+    :param declared: state name from the configuration, or None
+    :return: reduction state
+    """
+    classified = get_reduction_state(structure)
+
+    if declared is None:
+        return classified
+
+    state = ReductionState[declared.upper()]
+    if classified is not ReductionState.X and classified is not state:
+        logger.warning(f"{name}: configuration declares reduction state {state.name} but the "
+                       f"structure classifies as {classified.name}; using {state.name}")
+    return state
+
+
 def is_equivalent(structure_1: Structure, structure_2: Structure) -> bool:
     """ Return True if two structures are equivalent, False otherwise
 
@@ -429,7 +460,8 @@ def compute_variants(name: str, smiles: str, tailoring_config: dict[str, Any]) -
 
     reduction_state = ReductionState.X
     if reduction_config.get("reduction_aware_scoring") and modify(name, reduction_exclusions):
-        reduction_state = get_reduction_state(structure)
+        reduction_state = resolve_reduction_state(
+            name, structure, reduction_config.get("states", {}).get(name))
 
     base = Variant(name=name,
                    smiles=smiles,
@@ -518,7 +550,9 @@ def compute_variants(name: str, smiles: str, tailoring_config: dict[str, Any]) -
                                 chirality=Chirality.X,
                                 n_methylation=NMethylation.X,
                                 modifications=[Modification.reduction],
-                                reduction=get_reduction_state(variant_structure)))
+                                reduction=resolve_reduction_state(declaration["name"],
+                                                                  variant_structure,
+                                                                  declaration.get("state"))))
 
     structure_collection = StructureCollection(base, variants)
 
