@@ -65,5 +65,51 @@ tailoring:
       ene_x: 0.0      # axis - an NRPS matrix built with this config is unchanged.
       red_x: 0.0
       x_x: 0.0
+    # Declared variants: parent -> the other oxidation states of the same extender unit.
+    # Listed rather than generated, because deriving them would need structure editing
+    # (reduce the ketone, dehydrate, hydrogenate) that PIKAChU has no helper for.
+    #
+    # Only the keto form of each extender unit belongs in the SMILES file used to BUILD
+    # the base matrix. The three forms below are added at load time as variants of it,
+    # which is what makes them inherit the parent's base score -- so the difference
+    # between two oxidation states of one extender comes entirely from the scoring table
+    # above, and nothing of the fingerprint's inverted ranking survives.
+    variants:
+      - parent: "malonyl-CoA"
+        name: "hydroxy-malonyl-CoA"
+        smiles: "CC(O)CC(=O)O"
+      - parent: "malonyl-CoA"
+        name: "double-bonded malonyl-CoA"
+        smiles: "C/C=C/C(=O)O"
+      - parent: "malonyl-CoA"
+        name: "reduced malonyl-CoA"
+        smiles: "CCCC(=O)O"
+      - parent: "Me-malonyl-CoA"
+        name: "Me-hydroxy-malonyl-CoA"
+        smiles: "CC(O)C(C)C(=O)O"
+      - parent: "Me-malonyl-CoA"
+        name: "Me-double-bonded malonyl-CoA"
+        smiles: "C/C=C(C)/C(=O)O"
+      - parent: "Me-malonyl-CoA"
+        name: "reduced methylmalonyl-CoA"
+        smiles: "CCC(C)C(=O)O"
+      - parent: "ethylmalonyl-CoA"
+        name: "hydroxy-ethylmalonyl-CoA"
+        smiles: "CC(O)C(CC)C(=O)O"
+      - parent: "ethylmalonyl-CoA"
+        name: "double-bonded ethylmalonyl-CoA"
+        smiles: "C/C=C(CC)/C(=O)O"
+      - parent: "ethylmalonyl-CoA"
+        name: "reduced ethylmalonyl-CoA"
+        smiles: "CCC(CC)C(=O)O"
+      - parent: "methoxymalonyl-CoA"
+        name: "hydroxy-methoxymalonyl-CoA"
+        smiles: "CC(O)C(OC)C(=O)O"
+      - parent: "methoxymalonyl-CoA"
+        name: "double-bonded methoxymalonyl-CoA"
+        smiles: "C/C=C(OC)/C(=O)O"
+      - parent: "methoxymalonyl-CoA"
+        name: "reduced methoxymalonyl-CoA"
+        smiles: "CCC(OC)C(=O)O"
     exclude:
       [] # Put any substrate names or substrings here that should not be given a reduction state

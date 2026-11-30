@@ -492,6 +492,34 @@ def compute_variants(name: str, smiles: str, tailoring_config: dict[str, Any]) -
                           reduction=base.reduction)
         variants.append(variant)
 
+    # Declared reduction variants.
+    #
+    # The oxidation states of a polyketide unit are NOT derived from the base structure
+    # the way a D-enantiomer or an N-methylated form is -- reducing a ketone, dehydrating
+    # an alcohol and hydrogenating an alkene would all need structure editing. They are
+    # listed in the configuration instead, and each one becomes a variant of this
+    # substrate.
+    #
+    # Being a variant rather than its own base entry is the entire point. In
+    # expand_substitution_matrix, score_name() hands a variant its PARENT's base score,
+    # so every reduction state of one extender unit starts from the same number and the
+    # whole difference between them comes from the reduction scoring table. If these
+    # forms sat in the base matrix in their own right they would each carry their own
+    # fingerprint score -- and the fingerprint ranks this axis inversely, which is the
+    # problem this axis exists to fix.
+    for declaration in reduction_config.get("variants", []):
+        if declaration["parent"] != name:
+            continue
+        variant_structure = read_smiles(declaration["smiles"])
+        variants.append(Variant(name=declaration["name"],
+                                smiles=declaration["smiles"],
+                                structure=variant_structure,
+                                base=base,
+                                chirality=Chirality.X,
+                                n_methylation=NMethylation.X,
+                                modifications=[Modification.reduction],
+                                reduction=get_reduction_state(variant_structure)))
+
     structure_collection = StructureCollection(base, variants)
 
     return structure_collection

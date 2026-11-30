@@ -33,7 +33,7 @@ import yaml
 from pikachu.general import read_smiles
 
 from natu.matrix import load_tailoring_scores
-from natu.variants import Modification, ReductionState, get_reduction_state
+from natu.variants import Modification, ReductionState, compute_variants, get_reduction_state
 
 # Taken verbatim from the PKS alphabet built for the NATU x Norine work.
 MALONYL_KETO = "CC(=O)CC(=O)O"
@@ -149,3 +149,66 @@ class TestConfig:
         s = config["tailoring"]["reduction"]["scoring"]
         assert s["keto_keto"] > s["keto_oh"] > s["keto_ene"] > s["keto_red"]
         assert s["oh_oh"] > s["oh_ene"] > s["oh_red"]
+
+
+class TestDeclaredVariants:
+    """The oxidation states are declared in the config rather than generated, and are
+    attached as variants of the keto form rather than standing on their own.
+
+    That second part is the one that matters. A variant inherits its parent's base
+    score (expand_substitution_matrix.score_name), so every oxidation state of one
+    extender unit starts from the same number and the difference between them comes
+    purely from the scoring table. Listing them in the SMILES file used to build the
+    base matrix instead would give each its own fingerprint score -- and the
+    fingerprint ranks this axis inversely, which is what the axis exists to correct.
+    """
+
+    CONFIG_DIR = Path(__file__).resolve().parents[1] / "src" / "natu" / "data" / "alignment_configurations"
+
+    @pytest.fixture
+    def config(self) -> dict:
+        return yaml.safe_load((self.CONFIG_DIR / "pks_featmorgan.yaml").read_text())
+
+    def test_every_declaration_has_the_three_fields(self, config):
+        for declaration in config["tailoring"]["reduction"]["variants"]:
+            assert set(declaration) == {"parent", "name", "smiles"}
+            assert declaration["smiles"].strip() == declaration["smiles"]
+            assert " " not in declaration["smiles"]   # PIKAChU raises KeyError on a space
+
+    def test_no_declared_name_is_also_a_parent(self, config):
+        """A name that is both would end up in the base matrix AND as a variant of
+        itself, which silently defeats the inheritance the axis depends on."""
+        declarations = config["tailoring"]["reduction"]["variants"]
+        parents = {d["parent"] for d in declarations}
+        names = {d["name"] for d in declarations}
+        assert not (parents & names)
+
+    def test_declared_names_are_unique(self, config):
+        names = [d["name"] for d in config["tailoring"]["reduction"]["variants"]]
+        assert len(names) == len(set(names))
+
+    def test_compute_variants_emits_the_declared_forms(self, config):
+        """VERIFICATION STATUS: chemistry, so not confirmed by a run -- see the module
+        docstring."""
+        collection = compute_variants("malonyl-CoA", MALONYL_KETO, config["tailoring"])
+        produced = {v.name for v in collection.variants}
+        assert "hydroxy-malonyl-CoA" in produced
+        assert "reduced malonyl-CoA" in produced
+
+    def test_declared_forms_point_at_their_parent(self, config):
+        """VERIFICATION STATUS: chemistry, so not confirmed by a run."""
+        collection = compute_variants("malonyl-CoA", MALONYL_KETO, config["tailoring"])
+        for variant in collection.variants:
+            if variant.name == "reduced malonyl-CoA":
+                assert variant.base is not None
+                assert variant.base.name == "malonyl-CoA"
+                assert variant.reduction is ReductionState.RED
+                assert Modification.reduction in variant.modifications
+                break
+        else:
+            pytest.fail("reduced malonyl-CoA was not produced")
+
+    def test_a_substrate_with_no_declarations_is_untouched(self, config):
+        """VERIFICATION STATUS: chemistry, so not confirmed by a run."""
+        collection = compute_variants("acetyl-CoA", "CC(=O)O", config["tailoring"])
+        assert all(Modification.reduction not in v.modifications for v in collection.variants)
